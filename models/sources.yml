@@ -1,0 +1,10 @@
+version: 2
+
+sources:
+  - name: raw
+    schema: main
+    tables:
+      - name: raw_releases
+      - name: raw_commits
+      - name: raw_pr_reviews
+      - name: raw_pull_requests

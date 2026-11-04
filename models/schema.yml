@@ -1,0 +1,231 @@
+version: 2
+
+models:
+  # ================= STAGING =================
+  - name: stg_commits
+    description: "One row per commit since 2024-01-01, extracted from raw_commits.payload. Deduplicated on (repo, sha), keeping the latest fetched_at."
+    data_tests:
+      - unique:
+          column_name: "repo || '#' || sha"
+    columns:
+      - name: repo
+        description: "Repository as owner/name."
+        data_tests: [not_null]
+      - name: sha
+        description: "Commit SHA (natural key)."
+        data_tests: [not_null]
+      - name: author_login
+        description: "GitHub login of the commit author. NULL when the commit email is not linked to a GitHub account."
+      - name: committed_at
+        description: "commit.author.date, cast to TIMESTAMPTZ (UTC)."
+      - name: is_bot
+        description: "Bot rule: author.type = 'Bot' OR author.login LIKE '%[bot]'. False when author is NULL."
+
+  - name: stg_pull_requests
+    description: "One row per pull request, extracted from raw_pull_requests.payload. Deduplicated on (repo, number). Includes PRs created before 2024 that were updated after; fct_pull_requests applies the window."
+    data_tests:
+      - unique:
+          column_name: "repo || '#' || number"
+    columns:
+      - name: repo
+        description: "Repository as owner/name."
+        data_tests: [not_null]
+      - name: number
+        description: "PR number (natural key within a repo)."
+        data_tests: [not_null]
+      - name: author_login
+        description: "GitHub login of the PR author (user.login)."
+      - name: state
+        description: "open or closed."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['open', 'closed']
+      - name: created_at
+        description: "When the PR was opened (UTC)."
+      - name: updated_at
+        description: "Last activity on the PR (UTC)."
+      - name: closed_at
+        description: "When the PR was closed (UTC). NULL if still open."
+      - name: merged_at
+        description: "When the PR was merged (UTC). NULL if not merged."
+      - name: is_bot
+        description: "Bot rule: user.type = 'Bot' OR user.login LIKE '%[bot]'."
+
+  - name: stg_pr_reviews
+    description: "One row per submitted PR review, extracted from raw_pr_reviews.payload. PENDING reviews are dropped (no submitted_at). Deduplicated on (repo, id)."
+    data_tests:
+      - unique:
+          column_name: "repo || '#' || id"
+      - relationships:
+          column_name: "repo || '#' || pr_number"
+          arguments:
+            to: ref('stg_pull_requests')
+            field: "repo || '#' || number"
+    columns:
+      - name: repo
+        description: "Repository as owner/name."
+        data_tests: [not_null]
+      - name: id
+        description: "Review ID (natural key)."
+        data_tests: [not_null]
+      - name: pr_number
+        description: "PR the review belongs to, parsed from the end of pull_request_url."
+        data_tests: [not_null]
+      - name: reviewer_login
+        description: "GitHub login of the reviewer (user.login)."
+      - name: state
+        description: "Review outcome."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['APPROVED', 'CHANGES_REQUESTED', 'COMMENTED', 'DISMISSED']
+      - name: submitted_at
+        description: "When the review was submitted (UTC)."
+      - name: is_bot
+        description: "Bot rule: user.type = 'Bot' OR user.login LIKE '%[bot]'."
+
+  - name: stg_releases
+    description: "One row per published (non-draft) release, full history (not filtered to the window, so fct_releases can compute the gap before the first in-window release)."
+    data_tests:
+      - unique:
+          column_name: "repo || '#' || id"
+    columns:
+      - name: repo
+        description: "Repository as owner/name."
+        data_tests: [not_null]
+      - name: id
+        description: "Release ID (natural key)."
+        data_tests: [not_null]
+      - name: tag_name
+        description: "Git tag of the release, e.g. 1.4.0."
+      - name: published_at
+        description: "When the release was published (UTC)."
+      - name: prerelease
+        description: "True if GitHub marks it as a pre-release."
+
+  # ================= FACTS =================
+  - name: fct_pull_requests
+    description: "One row per PR created on or after 2024-01-01, with precalculated flags and durations. Open PRs are kept; their close/merge durations are NULL (never a fake close date)."
+    data_tests:
+      - unique:
+          column_name: "repo || '#' || number"
+    columns:
+      - name: repo
+        description: "Repository as owner/name."
+        data_tests: [not_null]
+      - name: number
+        description: "PR number."
+        data_tests: [not_null]
+      - name: author_login
+        description: "PR author login."
+      - name: is_bot
+        description: "True if the PR author is a bot (see stg_pull_requests)."
+      - name: state
+        description: "open or closed."
+      - name: created_at
+        description: "When the PR was opened (UTC)."
+      - name: updated_at
+        description: "Last activity (UTC)."
+      - name: closed_at
+        description: "When closed (UTC); NULL if open."
+      - name: merged_at
+        description: "When merged (UTC); NULL if not merged."
+      - name: is_merged
+        description: "merged_at IS NOT NULL."
+      - name: is_closed_unmerged
+        description: "state = 'closed' AND merged_at IS NULL."
+      - name: is_open
+        description: "state = 'open' at run time."
+      - name: first_review_at
+        description: "Earliest review by someone other than the PR author and not a bot. NULL if never reviewed."
+      - name: hours_to_first_review
+        description: "Hours from created_at to first_review_at. NULL if never reviewed."
+      - name: reviewed_within_7d
+        description: "hours_to_first_review <= 168. False if never reviewed."
+      - name: has_approving_review
+        description: "True if any non-author, non-bot review has state APPROVED."
+      - name: hours_to_merge
+        description: "Hours from created_at to merged_at. NULL unless merged."
+      - name: hours_to_close
+        description: "Hours from created_at to closed_at, merged or not. NULL if open."
+      - name: is_stale
+        description: "Open AND updated_at is more than 180 days before run time (max fetched_at)."
+
+  - name: fct_releases
+    description: "One row per published release on or after 2024-01-01."
+    data_tests:
+      - unique:
+          column_name: "repo || '#' || id"
+    columns:
+      - name: repo
+        description: "Repository as owner/name."
+        data_tests: [not_null]
+      - name: id
+        description: "Release ID."
+        data_tests: [not_null]
+      - name: tag_name
+        description: "Git tag of the release."
+      - name: published_at
+        description: "When published (UTC)."
+      - name: is_prerelease
+        description: "True if a pre-release."
+      - name: days_since_previous
+        description: "Days since the repo's previous release, computed over full history before filtering. NULL for dask's first release (2024.4.2), its first GitHub Release ever."
+
+  # ================= MARTS =================
+  - name: mart_repo_monthly
+    description: "One row per repo per month, January 2024 through the run month. Built on a month spine so inactive months show 0. Each event is counted in the month it happened."
+    data_tests:
+      - unique:
+          column_name: "repo || '#' || month"
+    columns:
+      - name: repo
+        description: "Repository as owner/name."
+        data_tests: [not_null]
+      - name: month
+        description: "First day of the month."
+        data_tests: [not_null]
+      - name: prs_opened
+        description: "PRs created this month."
+      - name: prs_merged
+        description: "PRs merged this month (by merged_at)."
+      - name: prs_closed_unmerged
+        description: "PRs closed without merge this month (by closed_at)."
+      - name: merge_ratio
+        description: "prs_merged / (prs_merged + prs_closed_unmerged). NULL when the denominator is 0."
+      - name: median_first_review_hours
+        description: "Median hours_to_first_review of PRs opened this month. Unreviewed PRs (NULL) are excluded by median()."
+      - name: median_merge_hours
+        description: "Median hours_to_merge of PRs merged this month."
+      - name: commits
+        description: "Commits by committed_at month."
+      - name: active_contributors
+        description: "Distinct non-bot PR authors who opened a PR this month."
+      - name: is_partial_month
+        description: "True for the run month (incomplete)."
+
+  - name: mart_health_inputs
+    description: "One row per repo with the metrics scored in Task 5. Every column is a rate, share, median, or slope, never a raw count, so large repos don't win by volume."
+    columns:
+      - name: repo
+        description: "Repository as owner/name."
+        data_tests: [unique, not_null]
+      - name: commits_per_week
+        description: "Activity. Commits since 2024-01-01 / (days in window / 7). Higher is healthier."
+      - name: commit_trend
+        description: "Activity trend. regr_slope of monthly commits over month index, complete months only. Higher (positive) is healthier."
+      - name: pct_reviewed_within_7d
+        description: "Responsiveness. Share of PRs created at least 7 days before run time that got a first review within 7 days. Higher is healthier."
+      - name: median_hours_to_merge
+        description: "Throughput. Median hours from creation to merge for merged PRs. Lower is healthier."
+      - name: merge_rate
+        description: "Throughput. Merged / (merged + closed unmerged). Higher is healthier."
+      - name: pct_open_stale
+        description: "Backlog. Share of open PRs with no activity in 180+ days. Lower is healthier."
+      - name: releases_per_year
+        description: "Release cadence. Releases in window / (days in window / 365.25). Higher is healthier."
+      - name: commit_trend_pct
+        description: "Slope of monthly commits over complete months divided by average monthly commits (% change per month). Higher = healthier."
+      - name: median_hours_to_first_review
+        description: "Median hours from PR creation to first non-author, non-bot review. Unreviewed PRs are NULL and excluded. Lower = healthier."

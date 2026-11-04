@@ -4,8 +4,8 @@ Due: Nov 02, 2026. See the [README](README.md) for full grading criteria.
 
 ## Submit in Canvas
 
-- [ ] Package set (A, B, or C): `____`
-- [ ] Repository URL: `https://github.com/________/________`
+- [ ] Package set (A, B, or C): `B`
+- [ ] Repository URL: `https://github.com/natchan19/dp2-package-health.git`
 - [ ] Set up your oral exam time slot 
 
 ## Repository setup
@@ -62,7 +62,7 @@ Due: Nov 02, 2026. See the [README](README.md) for full grading criteria.
 - [ ] **GraphQL:** PR and review ingestion uses GraphQL with cursor pagination; README logs request counts and runtime for REST vs. GraphQL
 - [ ] **Concurrent fetching:** repos are fetched in parallel under a shared rate limiter; README says where this happens in the code
 - [ ] **Scheduled deployment:** monthly Prefect deployment (the 28th); `DEPLOYMENTS.md` shows the deployment command and the log of one manually triggered run
-- [ ] **API odometer:** total requests per flow run is logged, and your count is: ___________
+- [ ] **API odometer:** total requests per flow run is logged, and your count is: 169
 
 ## After submission
 
