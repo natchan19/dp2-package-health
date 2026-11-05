@@ -695,7 +695,7 @@ Dask ranks first mainly on throughput and release cadence, even though it has th
 
 Six panels from `mart_repo_monthly` (commits, PRs opened, PRs merged, merge ratio, median time to first review on a log scale, active PR authors), one line per repo, January 2024 to the run month. The partial current month is drawn faded and dashed.
 
-Scikit-learn has by far the most activity: roughly 100–260 PRs opened and 40–95 active authors per month, with authors rising through 2026. Its median time to first review stays steady at 10–20 hours. Its merge ratio, however, slid from about 0.85 in 2024 to about 0.45–0.5 by late 2026, so a growing share of PRs is closed without merging. Dask's commits and merges declined from January 2024 to near zero by September–October 2026, and its merge ratio hit 0 in October, even as new PRs and authors spiked. Contributions kept arriving but weren't being merged. Plotly is the most irregular: commits came in bursts (about 250 in late 2024), and review times swung from under an hour to about 200 hours.
+Scikit-learn has by far the most activity. It roughly has 100–260 PRs opened and 40–95 active authors per month, with authors rising through 2026. Its median time to first review stays steady at 10–20 hours. Its merge ratio, however, declines from about 0.85 in 2024 to about 0.45–0.5 by late 2026, so a growing share of PRs is closed without merging. Dask's commits and merges declined from January 2024 to near zero by September–October 2026, and its merge ratio hit 0 in October, even as new PRs and authors spiked. Contributions kept arriving but weren't being merged. Plotly is the most irregular: commits came in bursts (about 250 in late 2024), and review times swung from under an hour to about 200 hours.
 
 ### Relationship plot
 
@@ -703,7 +703,7 @@ Scikit-learn has by far the most activity: roughly 100–260 PRs opened and 40�
 
 Bubble chart with one bubble per repo-month (complete months): x = median time to first review (hours, log scale), y = merge ratio, bubble size = active PR authors that month, color = repo.
 
-Scikit-learn forms a tight cluster of large bubbles: review times are consistently 5–30 hours, but merge ratios spread from about 0.43 to 0.9, and its lowest merge ratios come in some of its busiest months. Dask and plotly have smaller bubbles and mostly high merge ratios (0.7–1.0), but their review times vary widely, from under an hour to over 300 hours. Their lowest merge ratios (dask ≈ 0.15, plotly ≈ 0.28) all fall in months with slow first reviews (over 75 hours), which suggests that in small projects, slow-review months are also low-merge months. Overall, which repo a month belongs to explains more of its position than review speed alone.
+Scikit-learn forms a tight cluster of large bubbles. Review times are consistently 5–30 hours, but merge ratios spread from about 0.43 to 0.9. Its lowest merge ratios come in some of its busiest months. Dask and plotly have smaller bubbles and mostly high merge ratios (0.7–1.0), but their review times vary widely, from under an hour to over 300 hours. Their lowest merge ratios (dask ≈ 0.15, plotly ≈ 0.28) all fall in months with slow first reviews (over 75 hours), which suggests that in small projects, slow-review months are also low-merge months. Overall, which repo a month belongs to explains more of its position than review speed alone.
 
 ---
 
