@@ -1,7 +1,10 @@
 # put your prefect flow here
 # extended imports
-from dotenv import load_dotenv
-load_dotenv()   # copies GITHUB_TOKEN from .env into os.environ; does nothing if .env doesn't exist (like on the server pod)
+try:
+    from dotenv import load_dotenv
+    load_dotenv()   # laptop: copies GITHUB_TOKEN from .env into os.environ
+except ImportError:
+    pass            # server pod: no python-dotenv needed, the token comes from the Secret block
 from functools import lru_cache
 from prefect.blocks.system import Secret
 from prefect.runner.storage import GitRepository   # EXTENDED: lets the server clone my private repo
@@ -13,7 +16,6 @@ import time                                 # for sleeping when the rate limit i
 import shutil                               # for deleting data/raw when starting fresh
 from prefect import flow, task              # the decorators that turn functions into a Prefect flow/tasks
 from prefect.cache_policies import NO_CACHE # tells Prefect never to reuse an old answer for a request
-from prefect_dask.task_runners import DaskTaskRunner  # professor's import, for running tasks in parallel later (unused for now)
 from pathlib import Path                    # tool for building file/folder paths
 from prefect.logging import get_run_logger  # Prefect's logger (use instead of print)
 import httpx                                # library for making web requests to GitHub
