@@ -112,3 +112,90 @@ See the [NYC-Taxi-Monthly](https://sds-prefect.pods.uvarc.io/v2/deployments/depl
 The savvy BSDS student will recognize that some outputs such as plots will not be available since they are built into the remote environment executing the code. This is okay ;^)
 
 (In production the plots would be copied off to remote storage like S3, etc.)
+
+---
+
+# My Deployment (fpc8rb)
+
+Deployed to the SDS Prefect server (`uvasds-k8s-pool`) on a monthly schedule: midnight America/New_York on the 28th (`Cron("0 0 28 * *")`). The GitHub token comes from the Prefect Secret block `fpc8rb-pat`, which is also used to clone this private repo.
+
+Each run starts in a fresh pod with no `data/` or `packages.duckdb`, so a server run is a full run. Run locally, the same flow is incremental (`_LOADED` + `_load_state` watermark). Plots are created inside the pod and aren't kept.
+
+## Deployment command
+
+```bash
+PREFECT_API_URL=https://sds-prefect.pods.uvarc.io/api PREFECT_API_AUTH_STRING='<username:password>' python main.py deploy
+```
+
+Output:
+
+```
+Successfully created/updated all deployments!
+fpc8rb-package-health-flow/fpc8rb-deployment | applied
+```
+
+## Manually triggered run
+
+Triggered with the "Run" button on https://sds-prefect.pods.uvarc.io/v2/deployments
+
+```
+Flow run `loyal-kestrel` (flow run ID `188d25da-6188-43d0-bd90-94ce8b0b217a`), triggered manually from the Prefect UI, finished in state **Completed** in about 3.5 minutes (00:04:38 → 00:08:05 UTC). The full log is in the Prefect UI under this run; key lines are below (repeated per-page and "Finished in state Completed()" lines removed).
+
+```
+2026-11-05 00:04:38 | Worker 'KubernetesWorker 59b8229a-...' submitting flow run '188d25da-6188-43d0-bd90-94ce8b0b217a'
+2026-11-05 00:04:38 | Kubernetes job 'loyal-kestrel-lpgvf' created in namespace 'uvasds-services'
+2026-11-05 00:04:42 | Executing deployment step: git_clone
+2026-11-05 00:04:43 | Deployment step 'git_clone' completed successfully
+2026-11-05 00:04:46 | Beginning flow run 'loyal-kestrel' for flow 'fpc8rb-package-health-flow'
+
+# Task 1: Extract (3 repos in parallel)
+2026-11-05 00:04:46 | No data/raw yet: first run, fetching the full window.
+2026-11-05 00:04:47 | dask/dask commits page 1: 100 records | Rate limit remaining: 4999
+2026-11-05 00:04:47 | scikit-learn/scikit-learn commits page 1: 100 records | Rate limit remaining: 4998
+2026-11-05 00:04:47 | plotly/plotly.py commits page 1: 100 records | Rate limit remaining: 4997
+...
+2026-11-05 00:04:52 | dask/dask commits: 1371 records | 14 pages fetched, 0 skipped (already on disk)
+2026-11-05 00:04:58 | plotly/plotly.py commits: 2831 records | 29 pages fetched, 0 skipped (already on disk)
+2026-11-05 00:05:01 | scikit-learn/scikit-learn commits: 3364 records | 34 pages fetched, 0 skipped (already on disk)
+2026-11-05 00:05:19 | plotly/plotly.py graphql_pulls: 900 PRs, 1822 reviews | 9 pages fetched, 0 skipped (already on disk)
+2026-11-05 00:05:27 | dask/dask graphql_pulls: 1500 PRs, 2857 reviews | 15 pages fetched, 0 skipped (already on disk)
+2026-11-05 00:07:44 | scikit-learn/scikit-learn graphql_pulls: 6400 PRs, 25828 reviews | 64 pages fetched, 0 skipped (already on disk)
+2026-11-05 00:07:44 | [TIMING] extract total: 178s (mode: GraphQL)
+2026-11-05 00:07:44 | API odometer by endpoint: {'commits': 77, 'releases': 4, 'graphql_pulls': 88}
+2026-11-05 00:07:44 | API odometer: 169 requests this run
+
+# Task 2: Load
+2026-11-05 00:07:45 | raw_commits: 7566 records in files | rows before: 0 | rows after: 7566
+2026-11-05 00:07:45 | raw_pull_requests: 8800 records in files | rows before: 0 | rows after: 8800
+2026-11-05 00:07:45 | raw_pr_reviews: 30507 records in files | rows before: 0 | rows after: 30507
+2026-11-05 00:07:45 | raw_releases: 204 records in files | rows before: 0 | rows after: 204
+2026-11-05 00:07:45 | Load-state entries: 12 (expected: 12)
+2026-11-05 00:07:47 | DuckDB transaction committed
+2026-11-05 00:07:48 | Created data/raw/_LOADED
+
+# Task 3: dbt build
+2026-11-05 00:07:58 | Found 8 models, 29 data tests, 4 sources, 500 macros
+2026-11-05 00:07:58 | Done. PASS=37 WARN=0 ERROR=0 SKIP=0 NO-OP=0 REUSED=0 TOTAL=37
+2026-11-05 00:07:58 | dbt build passed: all models built and all tests passed
+
+# Task 4: Validation
+2026-11-05 00:08:00 | [C] dask/dask: 0 commits in 2026-10-01, verified on GitHub, allowed
+2026-11-05 00:08:01 | All completeness checks passed
+
+# Task 5: Model
+2026-11-05 00:08:01 | [RANKING] Health scores (z-score units, higher = healthier):
+     rank                      repo  health_score  responsiveness_score  throughput_score  activity_score  backlog_score  release_cadence_score
+        1                 dask/dask         0.320                 0.127             1.062          -1.154          0.254                  1.011
+        2          plotly/plotly.py        -0.136                -0.890            -0.342           0.617          0.848                 -0.023
+        3 scikit-learn/scikit-learn        -0.184                 0.764            -0.720           0.537         -1.103                 -0.988
+2026-11-05 00:08:01 | Wrote table health_scores to packages.duckdb
+
+# Task 6: Plot
+2026-11-05 00:08:04 | Saved plots/dimension_profile.png
+2026-11-05 00:08:04 | Saved plots/monthly_trends.png
+2026-11-05 00:08:04 | Saved plots/relationship.png
+
+2026-11-05 00:08:04 | Flow finished | API odometer: 169 requests this run
+2026-11-05 00:08:05 | Finished in state Completed()
+```
+```
