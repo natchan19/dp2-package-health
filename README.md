@@ -343,7 +343,7 @@ Other:
 
 ```bash
 git clone https://github.com/natchan19/dp2-package-health.git
-cd package-health
+cd db2-package-health
 
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
