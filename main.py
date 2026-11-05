@@ -1,4 +1,3 @@
-# put your prefect flow here
 # extended imports
 try:
     from dotenv import load_dotenv
@@ -614,7 +613,7 @@ def load():
                     # Read downloaded JSON files
                     df = read_landed_records(endpoint, info["key"])
 
-                    before = run_sql(con, f"SELECT COUNT(*) FROM {table}")[0][0]  # CHANGED: [0][0] = first row, first column
+                    before = run_sql(con, f"SELECT COUNT(*) FROM {table}")[0][0] 
 
                     if not df.empty:
                         con.register("incoming", df)
